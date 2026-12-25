@@ -141,7 +141,7 @@ class Symbolizer:
     def _load_symbols_from_elf(self):
         """Load symbols from ELF binary using nm"""
         result = subprocess.run(
-            ['nm', '-nSt', self.binary_path],
+            ['nm', '-nS', self.binary_path],
             capture_output=True,
             text=True,
             timeout=30
@@ -179,9 +179,10 @@ class Symbolizer:
         self._parse_otool_output(result.stdout)
 
     def _parse_nm_output(self, output: str):
-        """Parse nm output in format: address size type section name"""
-        # Format from 'nm -nSt': address size type section name
-        pattern = r'^([0-9a-f]+)\s+([0-9a-f]+)\s+(.)\s+(\S+)\s+(.+)$'
+        """Parse nm output in format: address size type name"""
+        # Format from 'nm -nS': address size type name
+        pattern = r'^([0-9a-f]+)\s+([0-9a-f]+)\s+(.)\s+(.+)$'
+        sections = {'t': 'TEXT', 'w': 'TEXT', 'd': 'DATA', 'b': 'BSS', 'r': 'RODATA'}
 
         for line in output.strip().split('\n'):
             if not line.strip():
@@ -191,7 +192,8 @@ class Symbolizer:
             if not match:
                 continue
 
-            addr_str, size_str, sym_type, section, name = match.groups()
+            addr_str, size_str, sym_type, name = match.groups()
+            section = sections.get(sym_type.lower(), sym_type)
 
             try:
                 address = int(addr_str, 16)
